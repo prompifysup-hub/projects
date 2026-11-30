@@ -26,8 +26,10 @@ const Project = () => {
 
   const [{ data, error, setLocalData }, fetchProject] = useApi.get('/project');
 
-  if (!data) return <PageLoader />;
+  // Error first: with the checks the other way round a failed load (e.g. a table that was not set
+  // up) showed the loading spinner forever instead of the error page.
   if (error) return <PageError />;
+  if (!data) return <PageLoader />;
 
   const { project } = data;
 
