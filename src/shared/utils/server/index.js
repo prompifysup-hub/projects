@@ -152,9 +152,22 @@ async function loadFromPrompify() {
   };
 }
 
+// True when Prompify's data could not be loaded and the app fell back to the demo data.
+let offline = false;
+const live = () => isConnected() && !offline;
+
+// The app must always open: if Prompify's data cannot be loaded (tables not set up yet, network,
+// expired token), show the demo data and keep changes in memory instead of an error page.
+const loadLiveOrDemo = () =>
+  loadFromPrompify().catch(error => {
+    console.warn('[projects] Prompify data could not be loaded, showing demo data instead:', error);
+    offline = true;
+    return createDemoData();
+  });
+
 const getStore = async () => {
   if (store) return store;
-  if (!loading) loading = (isConnected() ? loadFromPrompify() : Promise.resolve(createDemoData())).then(s => (store = s));
+  if (!loading) loading = (isConnected() ? loadLiveOrDemo() : Promise.resolve(createDemoData())).then(s => (store = s));
   return loading;
 };
 
@@ -167,7 +180,7 @@ async function insert(table, collection, fields) {
   const s = await getStore();
   const values = pickKnown(table, fields);
   let item;
-  if (isConnected()) {
+  if (live()) {
     item = fromRow(table, await db.create(table, toRow(table, values)));
     item = { ...item, ...values, id: item.id, createdAt: item.createdAt, updatedAt: item.updatedAt };
   } else {
@@ -183,7 +196,7 @@ async function patch(table, collection, id, fields) {
   const list = table === 'project' ? [s.project] : s[collection];
   const item = list.find(i => i.id === id);
   if (!item) throw notFound(table);
-  if (isConnected() && Object.keys(values).length) await db.update(table, id, toRow(table, values));
+  if (live() && Object.keys(values).length) await db.update(table, id, toRow(table, values));
   Object.assign(item, values, { updatedAt: now() });
   return item;
 }
@@ -192,7 +205,7 @@ async function destroy(table, collection, id) {
   const s = await getStore();
   const item = s[collection].find(i => i.id === id);
   if (!item) throw notFound(table);
-  if (isConnected()) await db.remove(table, id);
+  if (live()) await db.remove(table, id);
   s[collection] = s[collection].filter(i => i.id !== id);
   return item;
 }
