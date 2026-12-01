@@ -20,7 +20,7 @@ const ProjectBoardLists = ({ project, filters, updateLocalProjectIssues }) => {
   const { currentUserId } = useCurrentUser();
 
   const handleIssueDrop = ({ draggableId, destination, source }) => {
-    if (!isPositionChanged(source, destination)) return;
+    if (!isPositionChanged(destination, source)) return;
 
     const issueId = draggableId;
 
